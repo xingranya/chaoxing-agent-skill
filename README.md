@@ -4,6 +4,13 @@
 
 支持 **DSH（DeepSeek Harness）**、Claude Code、Cursor、Codex、Qoder 等 harness。首次使用会自动装好 `bsk` CLI 并引导你装浏览器插件。
 
+**两个镜像，内容一致，国内用 CNB：**
+
+| 源 | 地址 |
+|---|---|
+| CNB（国内快） | https://cnb.cool/xingranya/chaoxing-agent-skill |
+| GitHub | https://github.com/xingranya/chaoxing-agent-skill |
+
 ## ✨ 功能
 
 - **全课程扫描** — 批量检测所有课程的作业与考试状态
@@ -16,9 +23,38 @@
 
 ## 🤖 让你的 AI 助手自己装
 
-把这句话发给助手：
+把下面这段整段复制给助手（国内网络用 CNB 那行，海外用 GitHub 那行）：
 
-> 帮我装一下学习通 skill：https://github.com/xingranya/chaoxing-agent-skill
+```text
+帮我在这台电脑上装一个「学习通自动化」技能，按下面步骤做完，每一步做完都告诉我结果。
+
+技能仓库（国内镜像，优先用这个）：
+https://cnb.cool/xingranya/chaoxing-agent-skill
+
+如果上面打不开，用 GitHub 镜像：
+https://github.com/xingranya/chaoxing-agent-skill
+
+步骤：
+1. 先检查 `bsk --version` 能不能跑。跑不了就按
+   https://raw.githubusercontent.com/Tencent/BrowserSkill/main/AGENT_INSTALL.md
+   安装 BrowserSkill CLI（macOS/Linux 用 install.sh，Windows 用 install.ps1），
+   装完 export PATH="$HOME/.local/bin:$PATH"，再确认 `bsk --version` 有输出。
+   不要用 sudo。
+2. 告诉我浏览器插件要装哪个（Edge 用
+   https://microsoftedge.microsoft.com/addons/detail/browserskill/emacgiaaaiojkkpkddmmdfhmokgmnikg
+   ），等我装完并在插件里点了连接、显示 connected 再继续。
+3. 跑 `bsk install-skill --harness dsh --json`（我用的不是 dsh 就换成我的 harness，
+   先用 `bsk install-skill --list --json` 查 id）。
+4. 从技能仓库拉下 SKILL.md 和 references/、scripts/ 全套，
+   放到我的 skills 目录下 chaoxing/。
+   raw 地址格式是：
+   https://cnb.cool/xingranya/chaoxing-agent-skill/-/git/raw/main/skills/productivity/chaoxing/SKILL.md
+5. 跑这三条自检，把输出贴给我：
+   bsk doctor
+   bsk browsers
+   python3 <skills目录>/chaoxing/scripts/bsk_helpers.py --check
+6. 三条都过了，就打开 https://i.chaoxing.com/base，确认我登录着学习通，然后告诉我装好了。
+```
 
 助手会读 `SKILL.md` 的「第 0 步：环境自检与自动安装」，按顺序完成：
 
