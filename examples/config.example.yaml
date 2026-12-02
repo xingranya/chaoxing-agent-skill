@@ -1,11 +1,11 @@
 # chaoxing-agent-skill 配置示例
 # 复制为 config.yaml 并填入真实值（不要提交真实值到公开仓库）
 
-# 浏览器 Relay 配置
-relay:
-  mode: chrome-relay          # chrome-relay | openclaw | playwright-cdp
-  port: 12123                 # Edge: 12123, Chrome: 12122
-  cli_path: "~/.chrome-relay/cli-edge-12123.js"
+# 浏览器通道：本技能统一走 BrowserSkill（bsk CLI）
+browser:
+  channel: browser-skill
+  instance: ""                # bsk browsers 输出的 INSTANCE，多浏览器时必须填
+  scope: chaoxing             # 多 agent 并行时的隔离名
 
 # 课程清单路径
 courses:
@@ -14,10 +14,10 @@ courses:
 # 考试/作业阈值
 thresholds:
   pass_score: 60              # 及格线
-  high_score: 90              # 高分线（>此分数不重考）
-  retry_max: 3                # 最大重考次数
+  high_score: 90              # 高分线（>此分数不重做）
+  retry_max: 3                # 最大重做/重考次数
 
-# CAPTCHA（可选）
+# CAPTCHA（可选，不填则用 bsk request-help 让用户手动过滑块）
 captcha:
   enabled: false
   provider: capsolver         # capsolver | manual

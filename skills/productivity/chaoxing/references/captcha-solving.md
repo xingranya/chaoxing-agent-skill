@@ -148,7 +148,7 @@ Response: {
 - `runEnv=10` — browser environment indicator
 - The `validate` token in `extraData` is what gets injected into the page
 
-### Step 6: Inject into Page via Browser Relay
+### Step 6: Inject into Page via bsk
 
 ```javascript
 // Set the validate token
@@ -214,27 +214,35 @@ function jumpExam(reset, faceDetectionResult) {
 - For first attempts: `toAnswerPage` navigates with `enc=?` → "无权限访问" (no permission)
 - **Solution**: Get real validate token from Capsolver pipeline → inject into `#captchavalidate` → set `captchaCheck=0` → override `showCXCaptcha` → call `jumpExam('true')`
 
-## Two Deployment Options
+## 运行方式
 
-### Option A: Backend Pipeline (Python script)
+### 后端流水线（Python）
 
-Run from terminal; good for on-demand use:
+在终端按需跑：
 
 ```bash
+# 会话已存在（推荐）
+python scripts/captcha_pipeline.py --attach <session_id>
+
+# 或直接给 tab id，脚本自动反查所属会话
 python scripts/captcha_pipeline.py <tab_id>
 ```
 
-Full implementation in `scripts/captcha_pipeline.py`.
+脚本用 `bsk evaluate` 把 validate 写进页面并调 `jumpExam`，不需要任何常驻进程。
+完整实现见 `scripts/captcha_pipeline.py`。
 
-### Option B: Tampermonkey Userscript (Auto-solve)
+### 人工过滑块（Capsolver 不可用时）
 
-Install once, auto-solves every CAPTCHA on exam entry pages. Full implementation in `scripts/cx-captcha-auto.user.js`.
+滑块是唯一需要人的环节。用 `bsk request-help` 把控制权交给用户，让他自己拖：
 
-**Installation**:
-1. Install Tampermonkey extension in Edge/Chrome
-2. Drag `cx-captcha-auto.user.js` into browser window
-3. Click "Install"
-4. Navigate to any exam entry page — CAPTCHA auto-solves
+```bash
+bsk request-help --session <s> --tab-id <tab> \
+  --title "请完成滑块验证" \
+  --prompt "请把滑块拖到缺口位置，通过后我会继续。" \
+  --target "#examCheck"
+```
+
+用户完成后先 `bsk sync` 再继续，不要假设页面已经跳转。
 
 ## Alternative: OpenCV Gap Detection
 

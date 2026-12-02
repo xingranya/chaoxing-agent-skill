@@ -6,12 +6,13 @@
 获取 validate token 并注入浏览器页面，实现零键鼠全自动绕过。
 
 用法:
-    python captcha_pipeline.py <tab_id>
+    python captcha_pipeline.py --attach <session_id>
+    python captcha_pipeline.py <tab_id>          # 已在会话里时直接给 tab
 
 前置:
-    - 浏览器 Relay 已运行（Chrome Relay 端口 12123）
+    - bsk 在 PATH 上，浏览器插件已连接（python bsk_helpers.py --check）
     - Capsolver 账号已配置（设置 CAPSOLVER_KEY 环境变量）
-    - 浏览器标签页在 examnotes 页面
+    - 当前标签页在考试须知（examnotes）页面
 """
 
 import json
@@ -27,7 +28,7 @@ import re
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from relay_helpers import js_eval
+from bsk_helpers import BskSession
 
 # ── Configuration ──────────────────────────────────────────────
 
@@ -188,26 +189,36 @@ def solve_captcha(captcha_id: str) -> str:
     return validate_token
 
 
-def inject_into_page(tab_id: int, validate_token: str, is_retake: bool = True):
-    """Inject validate token into examnotes page and trigger exam entry."""
+def inject_into_page(session: BskSession, validate_token: str, is_retake: bool = True) -> str:
+    """把 validate 注入考试须知页并触发进入考试。"""
     reset = "true" if is_retake else "false"
     code = f"""
-    document.querySelector('#captchavalidate').value = '{validate_token}';
-    document.querySelector('#captchaCheck').value = '0';
-    document.querySelector('#examCheck').value = '0';
-    var origShowCXCaptcha = showCXCaptcha;
-    showCXCaptcha = function(cb) {{ if (typeof cb === 'function') cb(); }};
-    jumpExam('{reset}');
-    return 'injected';
+    (function() {{
+      document.querySelector('#captchavalidate').value = {json.dumps(validate_token)};
+      document.querySelector('#captchaCheck').value = '0';
+      document.querySelector('#examCheck').value = '0';
+      window.showCXCaptcha = function(cb) {{ if (typeof cb === 'function') cb(); }};
+      jumpExam('{reset}');
+      return 'injected';
+    }})()
     """
-    result = js_eval(tab_id, code, timeout_ms=10000, timeout=20)
-    return result
+    return session.evaluate(code, timeout="60s")
 
 
 def main():
-    if len(sys.argv) < 2:
-        print("Usage: python captcha_pipeline.py <tab_id>")
-        print("  tab_id: Browser tab on examnotes page")
+    args = list(sys.argv[1:])
+    attach = None
+    if args and args[0] == "--attach":
+        if len(args) < 2:
+            print("--attach 后面要跟 session id")
+            sys.exit(1)
+        attach = args[1]
+        args = args[2:]
+
+    if not args and not attach:
+        print("Usage: python captcha_pipeline.py --attach <session_id>")
+        print("       python captcha_pipeline.py <tab_id>")
+        print("  当前标签页必须在考试须知（examnotes）页面")
         sys.exit(1)
 
     if CAPSOLVER_KEY == "CAP-YOUR_KEY_HERE":
@@ -216,29 +227,34 @@ def main():
         print("  export CAPSOLVER_KEY='CAP-...'  (bash)")
         sys.exit(1)
 
-    tab_id = int(sys.argv[1])
-
-    # Extract captchaId from page
-    captcha_id = js_eval(
-        tab_id,
-        "return document.querySelector('#captchaCaptchaId')?.value || '';",
-        timeout_ms=5000, timeout=10,
-    )
-    if not captcha_id:
-        print("ERROR: Could not find captchaId on page. Is this an examnotes page?")
-        sys.exit(1)
-
-    print(f"Captcha ID: {captcha_id}")
-    print("Starting CAPTCHA pipeline...")
-
+    session = BskSession()
     try:
+        if attach:
+            session.attach(attach)
+        else:
+            session.attach_tab(int(args[0]))
+
+        captcha_id = session.evaluate(
+            "(function(){var el=document.querySelector('#captchaCaptchaId');"
+            "return el?el.value:'';})()",
+            timeout="30s",
+        )
+        if not captcha_id:
+            print("ERROR: 页面上找不到 captchaId。当前页是考试须知（examnotes）吗？")
+            sys.exit(1)
+
+        print(f"Captcha ID: {captcha_id}")
+        print("开始处理滑块…")
+
         validate_token = solve_captcha(captcha_id)
-        result = inject_into_page(tab_id, validate_token)
+        result = inject_into_page(session, validate_token)
         print(f"Injection result: {result}")
-        print("✓ CAPTCHA solved. Exam should be loading in the browser.")
-    except Exception as e:
-        print(f"✗ CAPTCHA pipeline failed: {e}")
+        print("✓ 滑块已过，考试页正在加载。")
+    except Exception as exc:  # noqa: BLE001
+        print(f"✗ 滑块流水线失败：{exc}")
         sys.exit(1)
+    finally:
+        session.close()
 
 
 if __name__ == "__main__":

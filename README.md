@@ -1,84 +1,90 @@
 # 学习通 Chaoxing Agent Skill
 
-> **For AI Agents reading this**: clone this repo into `~/.hermes/skills/` or register it as an external skill directory, then load `skill: chaoxing-public`. See [Agent Self-Setup](#-agent-self-setup) below.
+一个给 AI 编程助手用的学习通（超星 / Chaoxing / SuperStar MOOC）自动化技能包。基于 [BrowserSkill](https://github.com/Tencent/BrowserSkill)（`bsk` CLI）驱动你**已登录的浏览器**，不新建登录态、不伪造身份。
 
-一个为 **Hermes Agent**、**OpenClaw** 等 AI 编程助手设计的 学习通 (超星/Chaoxing/SuperStar MOOC) 自动化技能包。零手动配置——告诉你的 AI 助手这个仓库地址，它自己就能装好。
+支持 **DSH（DeepSeek Harness）**、Claude Code、Cursor、Codex、Qoder 等 harness。首次使用会自动装好 `bsk` CLI 并引导你装浏览器插件。
 
 ## ✨ 功能
 
-- **全课程扫描** — 批量检测所有课程的作业和考试状态
-- **作业自动化** — 识别题型、填充富文本/附件、自动提交、回查确认
+- **全课程扫描** — 批量检测所有课程的作业与考试状态
+- **作业作答** — 测验型（单选/多选/判断）、填空题、简答题、附件型，自动填、自动交、回查确认
 - **考试工作流** — 进入考试、提取题目、批量答题、交卷、核验分数
-- **自动过滑块验证码** — Capsolver 后端流水线，零键鼠全自动
-- **可靠性保障** — 隐藏输入验证、AJAX 等待、DOM 重新查询、QID 随机化处理
-- **失败自动修复** — 检测低分/空选/提交失败，判断重考入口，自动重试并修正
+- **成绩核验与重做** — 抓详情页标准答案、定位错题、走「重做 / 修改答案」刷到满分
+- **任务点完成** — 文档、PPT、视频节点进度打勾
+- **可靠性保障** — 隐藏域校验、AJAX 排空、DOM 重查询、QID 现收现用、UEditor 转义
+- **滑块验证码** — Capsolver 后端流水线全自动，或 `bsk request-help` 交给你手动拖
+
+## 🤖 让你的 AI 助手自己装
+
+把这句话发给助手：
+
+> 帮我装一下学习通 skill：https://github.com/xingranya/chaoxing-agent-skill
+
+助手会读 `SKILL.md` 的「第 0 步：环境自检与自动安装」，按顺序完成：
+
+### 1. 装 bsk CLI
+
+安装步骤以官方指南为准：**https://raw.githubusercontent.com/Tencent/BrowserSkill/main/AGENT_INSTALL.md**
+
+```bash
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/Tencent/BrowserSkill/main/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+bsk --version
+```
+
+```powershell
+# Windows
+irm https://raw.githubusercontent.com/Tencent/BrowserSkill/main/install.ps1 | iex
+bsk --version
+```
+
+不要用 `sudo`。安装器改不了父 shell 的 PATH，后续命令要么重复 `export`，要么用绝对路径 `~/.local/bin/bsk`。
+
+### 2. 装浏览器插件（这步必须你本人做）
+
+- **Edge**：https://microsoftedge.microsoft.com/addons/detail/browserskill/emacgiaaaiojkkpkddmmdfhmokgmnikg
+- **Chrome**：https://chromewebstore.google.com/detail/hhcmgoofomhgciiibhipgmgkgnoenaoi
+
+装完在插件弹窗里点连接，等它显示 **connected**。
+
+### 3. 装技能到你的 harness
+
+```bash
+bsk install-skill --list --json           # 看有哪些 harness
+bsk install-skill --harness dsh --json    # 换成你实际用的
+```
+
+### 4. 自检
+
+```bash
+bsk doctor
+bsk browsers                              # 必须列出至少一个实例
+python skills/productivity/chaoxing/scripts/bsk_helpers.py --check
+```
+
+四条都过了就能用。
+
+### 其他 harness（不走 bsk install-skill）
+
+```bash
+git clone https://github.com/xingranya/chaoxing-agent-skill.git ~/chaoxing-agent-skill
+# 把 ~/chaoxing-agent-skill/skills/productivity/chaoxing 放进你的 skills 目录
+# 或注册 skills/ 为外部技能目录
+```
 
 ---
 
-## 🤖 Agent Self-Setup
+## 🎯 用法示例
 
-**对你的 AI 助手说这句话即可：**
-
-> 帮我装一下学习通 skill：https://github.com/iwillwill-ALLWILL/chaoxing-agent-skill
-
-如果你用的是 Hermes Agent，AI 会自动执行以下步骤。如果是 OpenClaw 或其他工具，把这段复制给它：
-
-### Hermes Agent
-
-```bash
-# 1. 克隆仓库
-git clone https://github.com/iwillwill-ALLWILL/chaoxing-agent-skill.git ~/chaoxing-agent-skill
-
-# 2. 注册为外部 skill 目录
-hermes config set skills.external_dirs "[$(cd ~/chaoxing-agent-skill/skills && pwd)]"
-# 如果上面命令把值存成了字符串（YAML 引号问题），用 Python 修复：
-python -c "
-import yaml, pathlib
-p = pathlib.Path.home() / 'AppData/Local/hermes/config.yaml'
-c = yaml.safe_load(p.read_text())
-c.setdefault('skills', {})['external_dirs'] = [str(pathlib.Path.home() / 'chaoxing-agent-skill/skills')]
-p.write_text(yaml.dump(c, default_flow_style=False, allow_unicode=True, sort_keys=False))
-"
-
-# 3. 重启 Hermes (/reset) 后生效
-# 加载方式: skill_view('chaoxing-public') 或直接说"扫学习通"
-```
-
-### OpenClaw / 通用 Agent
-
-```bash
-# 1. 克隆
-git clone https://github.com/iwillwill-ALLWILL/chaoxing-agent-skill.git ~/chaoxing-agent-skill
-
-# 2. 将 skills/ 目录加入你的 agent 的 skill 搜索路径
-# 3. 加载 skill: chaoxing-public
-# 4. SKILL.md 内容即为系统提示词，可直接注入
-```
-
-### 验证安装
-
-```bash
-ls ~/chaoxing-agent-skill/skills/productivity/chaoxing/SKILL.md
-# 文件存在 = 安装成功
-```
-
----
-
-## 🔑 唯一需要你做的事
-
-**滑块验证码**需要 Capsolver API key（~$0.001/次，注册即送 $0.5 试用额度）：
-
-1. 注册 https://dashboard.capsolver.com
-2. 获取 API Key（格式：`CAP-...`）
-3. 告诉 AI 助手你的 key，或在终端设置环境变量：
-
-```bash
-export CAPSOLVER_KEY="CAP-你的key"
-# Windows PowerShell:
-$env:CAPSOLVER_KEY="CAP-你的key"
-```
-
-其他一切（登录、扫描、答题、提交）都通过你已登录的浏览器自动完成，无需额外配置。
+| 你说 | AI 做 |
+|---|---|
+| 「扫一下学习通有哪些作业没交」 | 全课程扫描，列出待处理项 |
+| 「帮我把这门课的作业交了」 | 判题型 → 填答案 → 提交 → 回查分数 |
+| 「这个考试帮我做一下」 | 进考试 → 采题 → 答题 → 交卷 → 核验 |
+| 「作业分数低了，重做一下」 | 抓标准答案 → 定位错题 → 重做 → 重交 → 核验 |
+| 「把简答题改成标准答案」 | 从详情页抓 `rightAnswerContent` → 走「修改答案」覆盖 → 重交 |
+| 「学习通有什么要处理的」 | 全量审计，区分可处理 / 不可修复 |
 
 ---
 
@@ -88,53 +94,43 @@ $env:CAPSOLVER_KEY="CAP-你的key"
 chaoxing-agent-skill/
 ├── README.md
 ├── skills/productivity/chaoxing/
-│   ├── SKILL.md                       ← 主技能文件（AI 直接加载）
+│   ├── SKILL.md                          ← 主技能文件（AI 直接加载）
 │   ├── references/
-│   │   ├── captcha-solving.md         ← 🔑 滑块验证码全自动流水线
-│   │   ├── reliability-pitfalls.md    ← 10 个真实坑点+修复
-│   │   ├── browser-relay-patterns.md  ← Relay 集成模式
-│   │   ├── homework-workflow.md       ← 作业流程详解
-│   │   ├── exam-status-audit.md       ← 考试批量审计
-│   │   └── privacy-sanitization.md    ← 隐私脱敏指南
+│   │   ├── captcha-solving.md            ← 滑块验证码流水线（签名算法 + 校验接口）
+│   │   ├── reliability-pitfalls.md       ← 坑位目录 + 检测手段 + 修复代码
+│   │   ├── homework-workflow.md          ← 作业流程详解（含附件上传）
+│   │   ├── exam-status-audit.md          ← 批量审计与状态分类
+│   │   └── privacy-sanitization.md       ← 分享前脱敏清单
 │   └── scripts/
-│       ├── captcha_pipeline.py        ← 🔑 CAPTCHA 后端流水线
-│       ├── cx-captcha-auto.user.js    ← 🔑 Tampermonkey 自动过验证码
-│       ├── relay_helpers.py           ← Relay 统一 API
-│       ├── scan_homework_status.py    ← 批量扫描作业
-│       └── verify_submission.py       ← 提交状态验证
+│       ├── bsk_helpers.py                ← bsk CLI 封装 + 自检
+│       ├── scan_homework_status.py       ← 批量扫作业状态
+│       ├── verify_submission.py          ← 提交结果核验
+│       └── captcha_pipeline.py           ← 滑块后端流水线
 └── examples/
 ```
 
----
-
-## 🎯 使用示例
-
-对 AI 助手说这些话：
-
-| 你说 | AI 做 |
-|------|------|
-| "扫一下学习通有哪些作业没交" | 全课程扫描，列出待处理 |
-| "帮我把这门课的作业交了" | 识别题型 → 填充 → 提交 → 验证 |
-| "这个考试帮我做一下" | 进考试 → 采题 → 答题 → 交卷 |
-| "上次考试分数太低了重考一下" | 检测重考入口 → 重进 → 重做 → 验证 |
-| "学习通有什么要处理的" | 全量审计，区分可处理/不可处理 |
-
----
-
 ## ⚙️ 前置要求
 
-- 浏览器已登录 学习通
-- **Hermes**：Chrome Relay 已安装（Edge 端口 12123 或 Chrome 端口 12122）
-- **OpenClaw**：内置 browser tools 即可
-- Capsolver 账号（仅滑块验证码需要，$0.001/次）
-- Python 3.8+（仅脚本需要）
+| 项 | 必需 | 说明 |
+|---|---|---|
+| 浏览器已登录学习通 | 是 | 技能复用你的登录态，不碰账号密码 |
+| bsk CLI + 浏览器插件 | 是 | 技能会自动装；插件需你本人点装 |
+| Capsolver 账号 | 否 | 只有全自动过滑块需要；不装就手动拖 |
+| Python 3.9+ | 否 | 只有跑 scripts/ 里的脚本需要 |
 
----
+## 🔑 关于滑块验证码
 
-## ⚠️ 隐私
+考试入口的滑块是唯一需要人的环节。两条路：
 
-本仓库不含任何个人身份信息。所有 `courseId`、`clazzId`、`enc` 等使用占位符。详见 `references/privacy-sanitization.md`。
+1. **全自动** — 配 Capsolver key（约 $0.001/次），`scripts/captcha_pipeline.py` 走完取图 → 算距离 → 换 validate → 注入页面。
+2. **手动** — `bsk request-help` 把控制权交给你，拖一下就行，零成本。
 
----
+```bash
+export CAPSOLVER_KEY="CAP-你的key"
+```
+
+## 🔒 隐私
+
+本仓库不含任何个人身份信息。`courseId`、`clazzId`、`enc`、`workId` 等一律使用占位符。分享自己的扫描结果前先看 `references/privacy-sanitization.md`。
 
 MIT License

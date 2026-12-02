@@ -2,7 +2,9 @@
 
 ## Batch Scanning Architecture
 
-To audit exam status across all courses efficiently, use same-origin `fetch()` from any `mooc1.chaoxing.com` page. This avoids opening a browser tab per course (~1s vs ~10s).
+To audit exam status across all courses efficiently, use same-origin `fetch()` from a page **already on `mooc1.chaoxing.com`**. This avoids opening a browser tab per course (~1s vs ~10s).
+
+Fetching from `i.chaoxing.com` (personal space) fails with `TypeError: Failed to fetch` — CORS blocks it. `bsk navigate` to any mooc1 page (the homework list is convenient) before starting the loop.
 
 ## Course Inventory
 
